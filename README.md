@@ -55,21 +55,23 @@ cd ..
 
 ### Start the development servers
 
-Run the frontend from the project root:
+Start both services from the project root:
 
 ```bash
-npm start
+npm run dev
 ```
 
-The frontend is available at [http://localhost:4200](http://localhost:4200).
+The frontend is available at [http://localhost:4200](http://localhost:4200), and
+the API is available at [http://localhost:3000/api](http://localhost:3000/api).
+Press `Ctrl+C` to stop both services.
 
-In a second terminal, start the API:
+To run either service on its own, use `npm start` for the frontend or run this
+command from the project root for the API:
 
 ```bash
 npm run start:dev
 ```
 
-The API is available at [http://localhost:3000/api](http://localhost:3000/api).
 The Angular development server proxies API requests automatically.
 
 The map and governorate profiles can be explored without the API. Features that
@@ -111,12 +113,15 @@ excluded from Git.
 .
 ├── public/                 # GeoJSON data and governorate images
 ├── server/                 # NestJS API and JSON storage
+│   └── src/                # Feature modules for contact, scores, stats, storage
 ├── src/app/                # Angular application
+│   ├── core/               # Shared services and utilities
 │   ├── data/               # Governorate and emblem data
 │   ├── detail/             # Governorate profile views
 │   ├── map/                # Interactive map
 │   ├── puzzle/             # Map puzzle
 │   └── ui/                 # Shared UI and animation components
+├── scripts/                # Local development tooling
 └── package.json
 ```
 
@@ -129,6 +134,7 @@ The files in `public/` are required for the map and images to load, especially
 
 | Command | Description |
 | --- | --- |
+| `npm run dev` | Start the frontend and API together |
 | `npm start` | Start the Angular development server |
 | `npm run build` | Create a production build |
 | `npm test` | Run the Angular test suite |
@@ -140,7 +146,7 @@ Run these commands from `server/`:
 
 | Command | Description |
 | --- | --- |
-| `npm run start:dev` | Build and start the API with watch mode |
+| `npm run start:dev` | Start the API with watch mode |
 | `npm run build` | Build the NestJS API |
 | `npm run start:prod` | Start the compiled API |
 
