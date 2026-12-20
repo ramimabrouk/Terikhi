@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { JsonStoreService } from '../storage/json-store.service';
+import { DatabaseService } from '../storage/database.service';
 
 export type PuzzleMode = 'easy' | 'expert';
 
@@ -11,26 +11,30 @@ export interface PuzzleScore {
   createdAt: string;
 }
 
-const FILE = 'scores';
-const MAX_KEPT = 200;
-
 @Injectable()
 export class ScoresService {
-  constructor(private readonly store: JsonStoreService) {}
+  constructor(private readonly database: DatabaseService) {}
 
   async top(mode: PuzzleMode, limit: number): Promise<PuzzleScore[]> {
-    const scores = await this.store.read<PuzzleScore[]>(FILE, []);
-    return scores
-      .filter((score) => score.mode === mode)
-      .sort(byRank)
-      .slice(0, limit);
+    return this.database.db
+      .prepare(
+        `SELECT name, mode, time_ms AS timeMs, moves, created_at AS createdAt
+         FROM puzzle_scores
+         WHERE mode = ?
+         ORDER BY time_ms, moves
+         LIMIT ?`,
+      )
+      .all(mode, limit) as PuzzleScore[];
   }
 
   async add(input: unknown): Promise<PuzzleScore> {
     const score = this.validate(input);
-    await this.store.update<PuzzleScore[]>(FILE, [], (scores) =>
-      [...scores, score].sort(byRank).slice(0, MAX_KEPT),
-    );
+    this.database.db
+      .prepare(
+        `INSERT INTO puzzle_scores (name, mode, time_ms, moves, created_at)
+         VALUES (@name, @mode, @timeMs, @moves, @createdAt)`,
+      )
+      .run(score);
     return score;
   }
 
@@ -61,8 +65,4 @@ export class ScoresService {
       createdAt: new Date().toISOString(),
     };
   }
-}
-
-function byRank(a: PuzzleScore, b: PuzzleScore): number {
-  return a.timeMs - b.timeMs || a.moves - b.moves;
 }

@@ -1,14 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { JsonStoreService } from '../storage/json-store.service';
-
-const FILE = 'views';
-
-/** The 24 governorate ids used by the Angular atlas. */
-export const GOVERNORATE_IDS = new Set([
-  'tunis', 'ariana', 'ben-arous', 'manouba', 'nabeul', 'bizerte', 'beja', 'jendouba',
-  'le-kef', 'siliana', 'zaghouan', 'sousse', 'monastir', 'mahdia', 'sfax', 'kairouan',
-  'kasserine', 'sidi-bouzid', 'gabes', 'medenine', 'tataouine', 'gafsa', 'tozeur', 'kebili',
-]);
+import { DatabaseService } from '../storage/database.service';
 
 export interface PopularCity {
   cityId: string;
@@ -17,25 +8,37 @@ export interface PopularCity {
 
 @Injectable()
 export class StatsService {
-  constructor(private readonly store: JsonStoreService) {}
+  constructor(private readonly database: DatabaseService) {}
 
   async record(cityId: string): Promise<PopularCity> {
-    if (!GOVERNORATE_IDS.has(cityId)) {
+    const exists = this.database.db.prepare('SELECT 1 FROM governorates WHERE id = ?').get(cityId);
+    if (!exists) {
       throw new BadRequestException(`Unknown governorate "${cityId}"`);
     }
-    const views = await this.store.update<Record<string, number>>(FILE, {}, (current) => ({
-      ...current,
-      [cityId]: (current[cityId] ?? 0) + 1,
-    }));
-    return { cityId, views: views[cityId] };
+    const row = this.database.db
+      .prepare(
+        `INSERT INTO governorate_views (governorate_id, views) VALUES (?, 1)
+         ON CONFLICT (governorate_id) DO UPDATE SET views = views + 1
+         RETURNING views`,
+      )
+      .get(cityId) as { views: number };
+    return { cityId, views: row.views };
   }
 
   async summary(limit: number): Promise<{ total: number; top: PopularCity[] }> {
-    const views = await this.store.read<Record<string, number>>(FILE, {});
-    const entries = Object.entries(views).map(([cityId, count]) => ({ cityId, views: count }));
-    return {
-      total: entries.reduce((sum, entry) => sum + entry.views, 0),
-      top: entries.sort((a, b) => b.views - a.views).slice(0, limit),
-    };
+    const { total } = this.database.db
+      .prepare('SELECT COALESCE(SUM(views), 0) AS total FROM governorate_views')
+      .get() as { total: number };
+    const top = this.database.db
+      .prepare(
+        `SELECT v.governorate_id AS cityId, v.views
+         FROM governorate_views AS v
+         JOIN governorates AS g ON g.id = v.governorate_id
+         WHERE v.views > 0
+         ORDER BY v.views DESC, g.name
+         LIMIT ?`,
+      )
+      .all(limit) as PopularCity[];
+    return { total, top };
   }
 }

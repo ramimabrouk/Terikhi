@@ -18,7 +18,7 @@ developers.
 - Interact with Élissa, the animated guide inspired by Dido, the founder of Carthage.
 - Enjoy responsive visual effects, including the eagle cursor, coastal animation, and
   region emblems.
-- Use the contact form and view tracking without requiring a database.
+- Store views, scores, and contact messages in a relational SQL database (SQLite).
 
 ## Tech stack
 
@@ -28,7 +28,7 @@ developers.
 | Backend | NestJS 11, TypeScript |
 | Map rendering | `d3-geo` |
 | Animation | GSAP and Lenis |
-| Storage | Local JSON files |
+| Database | SQLite (relational SQL) via `better-sqlite3` |
 
 ## Getting started
 
@@ -90,8 +90,10 @@ the API to be running.
 
 ## Backend API
 
-The API lives in [`server/`](server/) and stores data in JSON files under
-`server/data/`. No database setup is required.
+The API lives in [`server/`](server/) and stores its data in a relational SQL
+database: SQLite, in the file `server/data/terikhi.db`. The database and its
+tables are created automatically when the API starts, so no database server needs
+to be installed.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
@@ -104,15 +106,34 @@ The API lives in [`server/`](server/) and stores data in JSON files under
 
 Score submissions accept `{ name, mode, timeMs, moves }`. Contact submissions
 accept `{ name, email, message }` and are protected by IP-based rate limiting.
-Contact messages are stored locally in `server/data/contact.json`, which is
+Contact messages are stored in the `contact_messages` table. The database file is
 excluded from Git.
+
+### Database schema
+
+The schema is defined in [`server/src/storage/schema.ts`](server/src/storage/schema.ts).
+
+| Table | Columns | Notes |
+| --- | --- | --- |
+| `governorates` | `id` (PK), `name`, `region` | The 24 governorates, inserted at startup |
+| `governorate_views` | `governorate_id` (PK, FK → `governorates.id`), `views` | One view counter per governorate |
+| `puzzle_scores` | `id` (PK), `name`, `mode`, `time_ms`, `moves`, `created_at` | `CHECK` constraints reject impossible scores |
+| `contact_messages` | `id` (PK), `name`, `email`, `message`, `ip`, `created_at` | Messages from the contact form |
+
+To inspect the data, open `server/data/terikhi.db` with a SQLite client such as
+[DB Browser for SQLite](https://sqlitebrowser.org/) or the SQLite extension for
+VS Code.
+
+Data from earlier versions that used JSON files (`views.json`, `scores.json`,
+`contact.json` in `server/data/`) is imported automatically into empty tables on
+the first start.
 
 ## Project structure
 
 ```text
 .
 ├── public/                 # GeoJSON data and governorate images
-├── server/                 # NestJS API and JSON storage
+├── server/                 # NestJS API and SQLite database
 │   └── src/                # Feature modules for contact, scores, stats, storage
 ├── src/app/                # Angular application
 │   ├── core/               # Shared services and utilities

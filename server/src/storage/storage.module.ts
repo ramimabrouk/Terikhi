@@ -1,9 +1,9 @@
 import { Global, Module } from '@nestjs/common';
-import { JsonStoreService } from './json-store.service';
+import { DatabaseService } from './database.service';
 
 @Global()
 @Module({
-  providers: [JsonStoreService],
-  exports: [JsonStoreService],
+  providers: [DatabaseService],
+  exports: [DatabaseService],
 })
 export class StorageModule {}

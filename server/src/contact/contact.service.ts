@@ -1,5 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { JsonStoreService } from '../storage/json-store.service';
+import { DatabaseService } from '../storage/database.service';
 
 export interface ContactMessage {
   name: string;
@@ -9,7 +9,6 @@ export interface ContactMessage {
   createdAt: string;
 }
 
-const FILE = 'contact';
 const MAX_MESSAGES = 5;
 const WINDOW_MS = 10 * 60 * 1000;
 
@@ -17,12 +16,17 @@ const WINDOW_MS = 10 * 60 * 1000;
 export class ContactService {
   private readonly attempts = new Map<string, number[]>();
 
-  constructor(private readonly store: JsonStoreService) {}
+  constructor(private readonly database: DatabaseService) {}
 
   async create(input: unknown, ip: string): Promise<{ ok: true }> {
     this.checkRate(ip);
     const message = this.validate(input, ip);
-    await this.store.update<ContactMessage[]>(FILE, [], (messages) => [...messages, message]);
+    this.database.db
+      .prepare(
+        `INSERT INTO contact_messages (name, email, message, ip, created_at)
+         VALUES (@name, @email, @message, @ip, @createdAt)`,
+      )
+      .run(message);
     return { ok: true };
   }
 
